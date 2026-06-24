@@ -2,13 +2,21 @@
 
 import { useState } from "react";
 
-import axios from "axios";
-
 import { useRouter } from "next/navigation";
 
 import Link from "next/link";
 
 import { loginSchema } from "../validation/customerschema";
+import { api, getApiMessage } from "../lib/api";
+import { homePathForRole, saveAuth } from "../lib/auth";
+import type { User, UserRole } from "../types";
+
+const roleOptions: Array<{ value: UserRole; label: string }> = [
+  { value: "customer", label: "Customer" },
+  { value: "manager", label: "Shop Manager" },
+  { value: "rider", label: "Delivery Rider" },
+  { value: "admin", label: "Admin" },
+];
 
 export default function Login() {
 
@@ -19,10 +27,11 @@ export default function Login() {
     email: "",
 
     password: "",
+
+    role: "customer" as UserRole,
   });
 
-  const [errors, setErrors] =
-    useState<any>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [formError, setFormError] =
     useState("");
@@ -33,7 +42,7 @@ export default function Login() {
   // HANDLE INPUT
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
 
     setForm({
@@ -60,14 +69,12 @@ export default function Login() {
 
     if (!result.success) {
 
-      const fieldErrors: any = {};
+      const fieldErrors: Record<string, string> = {};
 
       result.error.issues.forEach(
-        (err: any) => {
+        (err) => {
 
-          fieldErrors[
-            err.path[0]
-          ] = err.message;
+          fieldErrors[String(err.path[0])] = err.message;
         }
       );
 
@@ -88,41 +95,12 @@ export default function Login() {
 
       setLoading(true);
 
-      const response =
-        await axios.post(
+      const response = await api.post<{
+        access_token: string;
+        user: User;
+      }>("/auth/login", form);
 
-          `${process.env.NEXT_PUBLIC_API_URL}/auth/login`,
-
-          form
-        );
-
-      console.log(response.data);
-
-      // SAVE TOKEN
-
-      localStorage.setItem(
-
-        "token",
-
-        response.data.access_token
-      );
-
-      // SAVE USER
-
-      localStorage.setItem(
-
-        "user",
-
-        JSON.stringify(
-          response.data.user
-        )
-      );
-
-      // UPDATE NAVBAR
-
-      window.dispatchEvent(
-        new Event("storage")
-      );
+      saveAuth(response.data.user, response.data.access_token);
 
       alert(
         "Login Successful"
@@ -130,14 +108,14 @@ export default function Login() {
 
       // REDIRECT
 
-      router.push("/products");
+      router.push(homePathForRole(response.data.user.role));
 
-    } catch (error: any) {
+    } catch (error) {
 
       console.log(error);
 
       setFormError(
-        "Invalid email or password."
+        getApiMessage(error, "Invalid email or password.")
       );
 
     } finally {
@@ -148,15 +126,15 @@ export default function Login() {
 
   return (
 
-    <div className="min-h-screen bg-gray-100 flex justify-center items-center px-4">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,#dff8f2,#f8fafc_45%,#eef2ff)] flex justify-center items-center px-4 py-10">
 
-      <div className="bg-white shadow-xl rounded-2xl p-10 w-full max-w-md">
+      <div className="bg-white/90 backdrop-blur shadow-2xl border border-white rounded-2xl p-10 w-full max-w-md">
 
         {/* TITLE */}
 
         <h1 className="text-4xl font-bold text-center text-teal-700 mb-8">
 
-          Customer Login
+          Sign in to ShopSphere
 
         </h1>
 
@@ -179,6 +157,29 @@ export default function Login() {
         <form
           onSubmit={handleSubmit}
         >
+
+          <div className="mb-5">
+
+            <label className="block text-lg font-semibold text-gray-700 mb-2">
+
+              Account Type
+
+            </label>
+
+            <select
+              name="role"
+              value={form.role}
+              onChange={handleChange}
+              className="w-full border border-gray-300 rounded-lg p-4 focus:outline-none focus:ring-2 focus:ring-teal-600 bg-white"
+            >
+              {roleOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+
+          </div>
 
           {/* EMAIL */}
 
@@ -271,7 +272,7 @@ export default function Login() {
 
         <p className="text-center mt-6 text-gray-600">
 
-          Don't have an account?
+          Don&apos;t have an account?
 
           {" "}
 

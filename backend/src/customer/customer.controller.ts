@@ -1,219 +1,155 @@
 import {
-  Controller,
-  Get,
-  Put,
-  Post,
-  Patch,
-  Delete,
   Body,
+  Controller,
+  Delete,
+  Get,
   Param,
   ParseIntPipe,
+  Patch,
+  Post,
+  Put,
+  Req,
+  UnauthorizedException,
+  UseGuards,
   UsePipes,
   ValidationPipe,
-  UseGuards,
-  Request,
-  UnauthorizedException,
 } from '@nestjs/common';
-
-import { CustomerService } from './customer.service';
-
-import { AddCartDto } from './dto/add_cart.dto';
-import { UpdateCartDto } from './dto/update_cart.dto';
-import { UpdateProfileDto } from './dto/update_profile.dto';
-import { CreateOrderDto } from './dto/create_order.dto';
+import type { Request } from 'express';
 
 import { JwtAuthGuard } from 'src/auth/guards/jwt_auth.guard';
+import { UserRole } from 'src/auth/user-role';
+import { AddCartDto } from './dto/add_cart.dto';
+import { CreateOrderDto } from './dto/create_order.dto';
+import { UpdateCartDto } from './dto/update_cart.dto';
+import { UpdateProfileDto } from './dto/update_profile.dto';
+import { CustomerService } from './customer.service';
+
+interface AuthenticatedRequest extends Request {
+  user: {
+    userId: number;
+    email: string;
+    role: UserRole;
+  };
+}
 
 @Controller('customer')
 export class CustomerController {
-  constructor(
-    private readonly customerService: CustomerService,
-  ) {}
+  constructor(private readonly customerService: CustomerService) {}
 
-  // 1. GET PROFILE
+  private assertSameUser(req: AuthenticatedRequest, id: number) {
+    if (req.user.userId !== id) {
+      throw new UnauthorizedException('Invalid User');
+    }
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('profile/:id')
   getProfile(
-    @Request() req,
-
-    @Param('id', ParseIntPipe)
-    id: number,
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
   ) {
-    if (req.user.userId !== id) {
-      throw new UnauthorizedException(
-        'Invalid User',
-      );
-    }
+    this.assertSameUser(req, id);
 
     return this.customerService.getProfile(id);
   }
 
-  // 2. UPDATE PROFILE
   @UseGuards(JwtAuthGuard)
   @Put('profile/:id')
-  @UsePipes(new ValidationPipe())
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   updateProfile(
-    @Request() req,
-
-    @Param('id', ParseIntPipe)
-    id: number,
-
-    @Body()
-    data: UpdateProfileDto,
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: UpdateProfileDto,
   ) {
-    if (req.user.userId !== id) {
-      throw new UnauthorizedException(
-        'Invalid User',
-      );
-    }
+    this.assertSameUser(req, id);
 
-    return this.customerService.updateProfile(
-      id,
-      data,
-    );
+    return this.customerService.updateProfile(id, data);
   }
 
-  // 3. GET ALL PRODUCTS
   @Get('products')
   getProducts() {
     return this.customerService.getProducts();
   }
 
-  // 4. GET SINGLE PRODUCT
   @Get('products/:id')
-  getProduct(
-    @Param('id', ParseIntPipe)
-    id: number,
-  ) {
+  getProduct(@Param('id', ParseIntPipe) id: number) {
     return this.customerService.getProduct(id);
   }
 
-  // 5. GET CUSTOMER CART
   @UseGuards(JwtAuthGuard)
   @Get('cart/:userId')
   getCart(
-    @Request() req,
-
-    @Param('userId', ParseIntPipe)
-    userId: number,
+    @Req() req: AuthenticatedRequest,
+    @Param('userId', ParseIntPipe) userId: number,
   ) {
-    if (req.user.userId !== userId) {
-      throw new UnauthorizedException(
-        'Invalid User',
-      );
-    }
+    this.assertSameUser(req, userId);
 
-    return this.customerService.getCart(
-      userId,
-    );
+    return this.customerService.getCart(userId);
   }
 
-  // 6. ADD TO CART
   @UseGuards(JwtAuthGuard)
   @Post('cart/:userId')
-  @UsePipes(new ValidationPipe())
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   addToCart(
-    @Request() req,
-
-    @Param('userId', ParseIntPipe)
-    userId: number,
-
-    @Body()
-    data: AddCartDto,
+    @Req() req: AuthenticatedRequest,
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body() data: AddCartDto,
   ) {
-    if (req.user.userId !== userId) {
-      throw new UnauthorizedException(
-        'Invalid User',
-      );
-    }
+    this.assertSameUser(req, userId);
 
-    return this.customerService.addToCart(
-      userId,
-      data,
-    );
+    return this.customerService.addToCart(userId, data);
   }
 
-  // 7. UPDATE CART
   @UseGuards(JwtAuthGuard)
   @Patch('cart/:id')
-  @UsePipes(new ValidationPipe())
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   updateCart(
-    @Param('id', ParseIntPipe)
-    id: number,
-
-    @Body()
-    data: UpdateCartDto,
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: UpdateCartDto,
   ) {
-    return this.customerService.updateCart(
-      id,
-      data.quantity,
-    );
+    return this.customerService.updateCart(id, req.user.userId, data.quantity);
   }
 
-  // 8. DELETE CART ITEM
   @UseGuards(JwtAuthGuard)
   @Delete('cart/:id')
   deleteCart(
-    @Param('id', ParseIntPipe)
-    id: number,
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
   ) {
-    return this.customerService.deleteCart(id);
+    return this.customerService.deleteCart(id, req.user.userId);
   }
 
-  // 9. PLACE ORDER
   @UseGuards(JwtAuthGuard)
   @Post('order/:userId')
-  @UsePipes(new ValidationPipe())
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   placeOrder(
-    @Request() req,
-
-    @Param('userId', ParseIntPipe)
-    userId: number,
-
-    @Body()
-    data: CreateOrderDto,
+    @Req() req: AuthenticatedRequest,
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body() data: CreateOrderDto,
   ) {
-    if (req.user.userId !== userId) {
-      throw new UnauthorizedException(
-        'Invalid User',
-      );
-    }
+    this.assertSameUser(req, userId);
 
-    return this.customerService.placeOrder(
-      userId,
-      data,
-    );
+    return this.customerService.placeOrder(userId, data);
   }
 
-  // 10. GET ORDER HISTORY
   @UseGuards(JwtAuthGuard)
   @Get('orders/:userId')
   getOrders(
-    @Request() req,
-
-    @Param('userId', ParseIntPipe)
-    userId: number,
+    @Req() req: AuthenticatedRequest,
+    @Param('userId', ParseIntPipe) userId: number,
   ) {
-    if (req.user.userId !== userId) {
-      throw new UnauthorizedException(
-        'Invalid User',
-      );
-    }
+    this.assertSameUser(req, userId);
 
-    return this.customerService.getOrders(
-      userId,
-    );
+    return this.customerService.getOrders(userId);
   }
 
-  // 11. GET SINGLE ORDER
   @UseGuards(JwtAuthGuard)
   @Get('order/:id')
   getSingleOrder(
-    @Param('id', ParseIntPipe)
-    id: number,
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
   ) {
-    return this.customerService.getSingleOrder(
-      id,
-    );
+    return this.customerService.getSingleOrder(id, req.user.userId);
   }
 }

@@ -3,12 +3,15 @@ import {
   PrimaryGeneratedColumn,
   Column,
   OneToMany,
+  Index,
 } from 'typeorm';
 
 import { Order } from './order.entity';
 import { Cart } from './cart.entity';
+import type { UserRole } from '../../auth/user-role';
 
 @Entity()
+@Index(['email', 'role'], { unique: true })
 export class User {
   @PrimaryGeneratedColumn()
   id!: number;
@@ -16,10 +19,10 @@ export class User {
   @Column()
   name!: string;
 
-  @Column({ unique: true })
+  @Column()
   email!: string;
 
-  @Column()
+  @Column({ select: false })
   password!: string;
 
   // ADD THESE
@@ -32,7 +35,7 @@ export class User {
   @Column({
     default: 'customer',
   })
-  role!: string;
+  role!: UserRole;
 
   @OneToMany(() => Order, (order) => order.customer)
   orders!: Order[];

@@ -1,7 +1,6 @@
-import {
-  IsEmail,
-  IsNotEmpty,
-} from 'class-validator';
+import { IsEmail, IsIn, IsNotEmpty } from 'class-validator';
+import { userRoles } from '../user-role';
+import type { UserRole } from '../user-role';
 
 export class LoginDto {
   @IsEmail()
@@ -9,4 +8,7 @@ export class LoginDto {
 
   @IsNotEmpty()
   password!: string;
+
+  @IsIn(userRoles)
+  role!: UserRole;
 }

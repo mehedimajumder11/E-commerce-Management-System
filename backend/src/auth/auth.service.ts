@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  HttpException,
-  HttpStatus,
-} from '@nestjs/common';
+import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
 
@@ -13,6 +9,18 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 
 import { User } from '../customer/entity/user.entity';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
+import { UserRole } from './user-role';
+
+export interface SafeUser {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  role: UserRole;
+}
 
 @Injectable()
 export class AuthService {
@@ -23,25 +31,34 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
+  private toSafeUser(user: User): SafeUser {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      address: user.address,
+      role: user.role,
+    };
+  }
+
   // REGISTER
-  async register(data: any) {
+  async register(data: RegisterDto, role: UserRole = 'customer') {
     const existingUser = await this.userRepo.findOne({
       where: {
         email: data.email,
+        role,
       },
     });
 
     if (existingUser) {
       throw new HttpException(
-        'Email already exists',
+        `Email already exists for ${role}`,
         HttpStatus.BAD_REQUEST,
       );
     }
 
-    const hashedPassword = await bcrypt.hash(
-      data.password,
-      10,
-    );
+    const hashedPassword = await bcrypt.hash(data.password, 10);
 
     const user = this.userRepo.create({
       name: data.name,
@@ -49,42 +66,37 @@ export class AuthService {
       password: hashedPassword,
       phone: data.phone,
       address: data.address,
-      role: 'customer',
+      role,
     });
 
     await this.userRepo.save(user);
 
     return {
-      message: 'Registration successful',
-      user,
+      message: `${role} registration successful`,
+      user: this.toSafeUser(user),
     };
   }
 
   // LOGIN
-  async login(data: any) {
-    const user = await this.userRepo.findOne({
-      where: {
-        email: data.email,
-      },
-    });
+  async login(data: LoginDto) {
+    const user = await this.userRepo
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.email = :email', { email: data.email })
+      .andWhere('user.role = :role', { role: data.role })
+      .getOne();
 
     if (!user) {
       throw new HttpException(
-        'Invalid email',
+        'Invalid email or account type',
         HttpStatus.NOT_FOUND,
       );
     }
 
-    const isMatch = await bcrypt.compare(
-      data.password,
-      user.password,
-    );
+    const isMatch = await bcrypt.compare(data.password, user.password);
 
     if (!isMatch) {
-      throw new HttpException(
-        'Invalid password',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('Invalid password', HttpStatus.BAD_REQUEST);
     }
 
     const payload = {
@@ -94,15 +106,11 @@ export class AuthService {
     };
 
     return {
+      access_token: this.jwtService.sign(payload),
 
-   access_token:
-    this.jwtService.sign(payload),
-
-   user: {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    },
-   };
+      user: {
+        ...this.toSafeUser(user),
+      },
+    };
   }
 }

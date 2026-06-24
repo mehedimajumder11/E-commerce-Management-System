@@ -26,8 +26,8 @@ export class Order {
   @ManyToOne(() => User, (user) => user.orders)
   customer!: User;
 
-  @OneToMany(() => OrderItem, (item) => item.order,{
+  @OneToMany(() => OrderItem, (item) => item.order, {
     cascade: true,
-  },)
+  })
   items!: OrderItem[];
 }

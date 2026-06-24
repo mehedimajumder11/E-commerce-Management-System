@@ -1,18 +1,26 @@
 import Link from "next/link";
+import type { Product } from "../app/types";
 
 export default function ProductCard({
   product,
-}: any) {
+}: {
+  product: Product;
+}) {
+  const apiUrl =
+    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+  const imageUrl = product.image
+    ? `${apiUrl}/uploads/${product.image}`
+    : "/file.svg";
 
   return (
-    <div className="bg-white rounded-xl shadow-md p-4 hover:shadow-xl transition">
+    <div className="bg-white/95 rounded-2xl shadow-lg border border-white p-4 hover:shadow-2xl transition">
 
       {/* Product Image */}
 
       <img
-        src={`http://localhost:3000/uploads/${product.image}`}
+        src={imageUrl}
         alt={product.name}
-        className="w-full h-52 object-cover rounded-lg"
+        className="w-full h-52 object-cover rounded-xl bg-gray-100"
       />
 
       {/* Product Info */}
@@ -47,7 +55,7 @@ export default function ProductCard({
 
         <Link href={`/products/${product.id}`}>
 
-          <button className="mt-4 w-full bg-teal-700 text-white py-2 rounded-lg hover:bg-teal-800 transition cursor-pointer">
+          <button className="mt-4 w-full bg-teal-700 text-white py-3 rounded-xl hover:bg-teal-800 transition cursor-pointer font-bold shadow-md">
 
             View Details
 

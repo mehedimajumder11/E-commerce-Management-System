@@ -1,0 +1,8 @@
+ALTER TABLE "user"
+ADD COLUMN IF NOT EXISTS role varchar NOT NULL DEFAULT 'customer';
+
+ALTER TABLE "user"
+DROP CONSTRAINT IF EXISTS "UQ_e12875dfb3b1d92d7d7c5377e22";
+
+CREATE UNIQUE INDEX IF NOT EXISTS "IDX_user_email_role"
+ON "user" (email, role);

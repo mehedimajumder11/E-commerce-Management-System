@@ -1,14 +1,14 @@
-import axios from "axios";
-
 import ProductCard from "../../components/productcard";
+import { api } from "../lib/api";
+import type { Product } from "../types";
+
+export const dynamic = "force-dynamic";
 
 async function getProducts() {
 
   try {
 
-    const response = await axios.get(
-      `${process.env.NEXT_PUBLIC_API_URL}/customer/products`
-    );
+    const response = await api.get<Product[]>("/customer/products");
 
     return response.data;
 
@@ -49,7 +49,7 @@ export default async function ProductsPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
 
-          {products.map((product: any) => (
+          {products.map((product: Product) => (
 
             <ProductCard
               key={product.id}
