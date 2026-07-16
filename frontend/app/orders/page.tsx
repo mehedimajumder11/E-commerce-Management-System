@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "../lib/api";
-import { getStoredUser } from "../lib/auth";
+import { getCurrentUser } from "../lib/auth";
 import type { Order } from "../types";
 
 export default function OrdersPage() {
@@ -13,7 +13,7 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
 
   const fetchOrders = useCallback(async () => {
-    const user = getStoredUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       router.push("/login");
@@ -79,6 +79,10 @@ export default function OrdersPage() {
 
                   <p className="text-xl mb-4">
                     Total: <span className="font-bold">${order.totalPrice}</span>
+                  </p>
+
+                  <p className="mb-4 text-sm font-semibold text-gray-600">
+                    Payment: {order.paymentStatus} - {order.paymentMethod.replaceAll("_", " ")}
                   </p>
 
                   <div className="space-y-1">

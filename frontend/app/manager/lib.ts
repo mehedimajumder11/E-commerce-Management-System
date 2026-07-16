@@ -1,13 +1,13 @@
 "use client";
 
-import { getStoredUser, isManagerUser } from "../lib/auth";
+import { getCurrentUser, isManagerUser } from "../lib/auth";
 
 interface RouterLike {
   push: (path: string) => void;
 }
 
-export function requireManager(router: RouterLike) {
-  const user = getStoredUser();
+export async function requireManager(router: RouterLike) {
+  const user = await getCurrentUser();
 
   if (!user) {
     router.push("/login");

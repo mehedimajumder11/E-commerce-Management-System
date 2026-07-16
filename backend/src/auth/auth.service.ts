@@ -19,7 +19,9 @@ export interface SafeUser {
   email: string;
   phone: string;
   address: string;
+  profileImage: string | null;
   role: UserRole;
+  isActive: boolean;
 }
 
 @Injectable()
@@ -38,7 +40,9 @@ export class AuthService {
       email: user.email,
       phone: user.phone,
       address: user.address,
+      profileImage: user.profileImage,
       role: user.role,
+      isActive: user.isActive,
     };
   }
 
@@ -93,6 +97,10 @@ export class AuthService {
       );
     }
 
+    if (!user.isActive) {
+      throw new HttpException('Account is disabled', HttpStatus.FORBIDDEN);
+    }
+
     const isMatch = await bcrypt.compare(data.password, user.password);
 
     if (!isMatch) {
@@ -112,5 +120,15 @@ export class AuthService {
         ...this.toSafeUser(user),
       },
     };
+  }
+
+  async getCurrentUser(id: number) {
+    const user = await this.userRepo.findOne({ where: { id } });
+
+    if (!user) {
+      throw new HttpException('User not found', HttpStatus.NOT_FOUND);
+    }
+
+    return this.toSafeUser(user);
   }
 }

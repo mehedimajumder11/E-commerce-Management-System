@@ -13,7 +13,7 @@ export default function ManagerProductsPage() {
   const [loading, setLoading] = useState(true);
 
   const fetchProducts = useCallback(async () => {
-    if (!requireManager(router)) {
+    if (!(await requireManager(router))) {
       setLoading(false);
       return;
     }
@@ -67,12 +67,20 @@ export default function ManagerProductsPage() {
             Manage Products
           </h1>
 
-          <Link
-            href="/manager/products/add"
-            className="bg-teal-700 text-white px-6 py-3 rounded-lg font-bold"
-          >
-            Add Product
-          </Link>
+          <div className="flex gap-3">
+            <Link
+              href="/manager/dashboard"
+              className="bg-gray-800 text-white px-6 py-3 rounded-lg font-bold"
+            >
+              Dashboard
+            </Link>
+            <Link
+              href="/manager/products/add"
+              className="bg-teal-700 text-white px-6 py-3 rounded-lg font-bold"
+            >
+              Add Product
+            </Link>
+          </div>
         </div>
 
         <div className="bg-white rounded-xl shadow-md overflow-hidden">
@@ -82,6 +90,7 @@ export default function ManagerProductsPage() {
                 <th className="p-4">Name</th>
                 <th className="p-4">Price</th>
                 <th className="p-4">Stock</th>
+                <th className="p-4">Rating</th>
                 <th className="p-4">Actions</th>
               </tr>
             </thead>
@@ -93,6 +102,11 @@ export default function ManagerProductsPage() {
                   </td>
                   <td className="p-4">${product.price}</td>
                   <td className="p-4">{product.stock}</td>
+                  <td className="p-4 font-bold text-amber-700">
+                    {product.averageRating
+                      ? `Rating ${product.averageRating.toFixed(1)}/5 (${product.ratingCount ?? 0})`
+                      : "No ratings"}
+                  </td>
                   <td className="p-4">
                     <div className="flex gap-3">
                       <Link

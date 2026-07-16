@@ -1,39 +1,33 @@
+import { api } from "./api";
 import type { User } from "../types";
 
-export function getStoredUser(): User | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
+let currentUser: User | null | undefined;
+let pendingRequest: Promise<User | null> | null = null;
 
-  const value = localStorage.getItem("user");
+export async function getCurrentUser(force = false): Promise<User | null> {
+  if (!force && currentUser !== undefined) return currentUser;
+  if (!force && pendingRequest) return pendingRequest;
 
-  if (!value) {
-    return null;
-  }
+  pendingRequest = api
+    .get<User>("/auth/me")
+    .then((response) => {
+      currentUser = response.data;
+      return currentUser;
+    })
+    .catch(() => {
+      currentUser = null;
+      return null;
+    })
+    .finally(() => {
+      pendingRequest = null;
+    });
 
-  try {
-    return JSON.parse(value) as User;
-  } catch {
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
-    return null;
-  }
+  return pendingRequest;
 }
 
-export function saveAuth(user: User, token?: string) {
-  localStorage.setItem("user", JSON.stringify(user));
-
-  if (token) {
-    localStorage.setItem("token", token);
-  }
-
-  window.dispatchEvent(new Event("auth-changed"));
-}
-
-export function clearAuth() {
-  localStorage.removeItem("user");
-  localStorage.removeItem("token");
-  window.dispatchEvent(new Event("auth-changed"));
+export function setCurrentUser(user: User | null) {
+  currentUser = user;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("auth-changed"));
 }
 
 export function isManagerUser(user: User | null) {
@@ -41,17 +35,8 @@ export function isManagerUser(user: User | null) {
 }
 
 export function homePathForRole(role: User["role"]) {
-  if (role === "manager") {
-    return "/manager/dashboard";
-  }
-
-  if (role === "admin") {
-    return "/admin/dashboard";
-  }
-
-  if (role === "rider") {
-    return "/rider/dashboard";
-  }
-
+  if (role === "manager") return "/manager/dashboard";
+  if (role === "admin") return "/admin/dashboard";
+  if (role === "rider") return "/rider/dashboard";
   return "/products";
 }

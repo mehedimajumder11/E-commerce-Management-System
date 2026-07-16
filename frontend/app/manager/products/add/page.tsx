@@ -18,7 +18,7 @@ export default function AddManagerProductPage() {
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      requireManager(router);
+      void requireManager(router);
     }, 0);
 
     return () => window.clearTimeout(timeoutId);

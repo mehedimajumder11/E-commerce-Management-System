@@ -8,7 +8,7 @@ import Link from "next/link";
 
 import { loginSchema } from "../validation/customerschema";
 import { api, getApiMessage } from "../lib/api";
-import { homePathForRole, saveAuth } from "../lib/auth";
+import { homePathForRole, setCurrentUser } from "../lib/auth";
 import type { User, UserRole } from "../types";
 
 const roleOptions: Array<{ value: UserRole; label: string }> = [
@@ -95,16 +95,9 @@ export default function Login() {
 
       setLoading(true);
 
-      const response = await api.post<{
-        access_token: string;
-        user: User;
-      }>("/auth/login", form);
+      const response = await api.post<{ user: User }>("/auth/login", form);
 
-      saveAuth(response.data.user, response.data.access_token);
-
-      alert(
-        "Login Successful"
-      );
+      setCurrentUser(response.data.user);
 
       // REDIRECT
 

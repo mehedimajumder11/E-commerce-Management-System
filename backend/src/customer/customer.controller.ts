@@ -20,6 +20,7 @@ import { JwtAuthGuard } from 'src/auth/guards/jwt_auth.guard';
 import { UserRole } from 'src/auth/user-role';
 import { AddCartDto } from './dto/add_cart.dto';
 import { CreateOrderDto } from './dto/create_order.dto';
+import { RateOrderDto } from './dto/rate_order.dto';
 import { UpdateCartDto } from './dto/update_cart.dto';
 import { UpdateProfileDto } from './dto/update_profile.dto';
 import { CustomerService } from './customer.service';
@@ -151,5 +152,16 @@ export class CustomerController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     return this.customerService.getSingleOrder(id, req.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('order/:id/ratings')
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  rateOrder(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: RateOrderDto,
+  ) {
+    return this.customerService.rateOrder(id, req.user.userId, data);
   }
 }

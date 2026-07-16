@@ -14,6 +14,9 @@ export class OrderItem {
   @Column()
   price!: number;
 
+  @Column({ type: 'int', nullable: true })
+  productRating!: number | null;
+
   @ManyToOne(() => Order, (order) => order.items)
   order!: Order;
 

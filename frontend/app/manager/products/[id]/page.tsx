@@ -22,7 +22,7 @@ export default function EditManagerProductPage() {
   const [saving, setSaving] = useState(false);
 
   const fetchProduct = useCallback(async () => {
-    if (!requireManager(router)) {
+    if (!(await requireManager(router))) {
       setLoading(false);
       return;
     }

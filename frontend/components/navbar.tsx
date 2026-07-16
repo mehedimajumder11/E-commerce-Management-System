@@ -4,30 +4,31 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "../app/lib/api";
-import { clearAuth, getStoredUser, isManagerUser } from "../app/lib/auth";
+import { getCurrentUser, setCurrentUser } from "../app/lib/auth";
 
 export default function Navbar() {
   const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showManagerLinks, setShowManagerLinks] = useState(false);
+  const [showAdminLinks, setShowAdminLinks] = useState(false);
 
   useEffect(() => {
-    const syncAuthState = () => {
-      const user = getStoredUser();
+    const syncAuthState = async () => {
+      const user = await getCurrentUser();
 
       setIsLoggedIn(Boolean(user));
-      setShowManagerLinks(isManagerUser(user));
+      setShowManagerLinks(user?.role === "manager" || user?.role === "admin");
+      setShowAdminLinks(user?.role === "admin");
       setIsMounted(true);
     };
 
-    syncAuthState();
-    window.addEventListener("auth-changed", syncAuthState);
-    window.addEventListener("storage", syncAuthState);
+    void syncAuthState();
+    const handleAuthChange = () => void syncAuthState();
+    window.addEventListener("auth-changed", handleAuthChange);
 
     return () => {
-      window.removeEventListener("auth-changed", syncAuthState);
-      window.removeEventListener("storage", syncAuthState);
+      window.removeEventListener("auth-changed", handleAuthChange);
     };
   }, []);
 
@@ -35,8 +36,7 @@ export default function Navbar() {
     try {
       await api.post("/auth/logout");
     } finally {
-      clearAuth();
-      alert("Logout Successful");
+      setCurrentUser(null);
       router.push("/login");
     }
   };
@@ -75,6 +75,11 @@ export default function Navbar() {
               className="bg-teal-50 text-teal-700 px-4 py-2 rounded-xl"
             >
               Manager
+            </Link>
+          )}
+          {showAdminLinks && (
+            <Link href="/admin/dashboard" className="bg-gray-900 text-white px-4 py-2 rounded-xl">
+              Admin
             </Link>
           )}
 

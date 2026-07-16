@@ -11,6 +11,8 @@ interface ManagerDashboard {
   totalOrders: number;
   outOfStockProducts: number;
   pendingOrders: number;
+  managerRating: number | null;
+  managerRatingCount: number;
 }
 
 export default function ManagerDashboardPage() {
@@ -19,7 +21,7 @@ export default function ManagerDashboardPage() {
   const [loading, setLoading] = useState(true);
 
   const fetchDashboard = useCallback(async () => {
-    if (!requireManager(router)) {
+    if (!(await requireManager(router))) {
       setLoading(false);
       return;
     }
@@ -92,6 +94,19 @@ export default function ManagerDashboardPage() {
               </h2>
             </div>
           ))}
+        </div>
+
+        <div className="mt-6 rounded-xl bg-white p-8 shadow-md">
+          <p className="text-gray-500 text-lg">Shop manager rating</p>
+          <h2 className="mt-3 text-5xl font-bold text-amber-600">
+            {dashboard?.managerRating
+              ? `★ ${dashboard.managerRating.toFixed(1)}`
+              : "No ratings yet"}
+          </h2>
+          <p className="mt-3 text-gray-600">
+            Calculated from {dashboard?.managerRatingCount ?? 0} product rating
+            {(dashboard?.managerRatingCount ?? 0) === 1 ? "" : "s"}.
+          </p>
         </div>
       </div>
     </div>

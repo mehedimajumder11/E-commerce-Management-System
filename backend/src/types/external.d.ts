@@ -31,11 +31,17 @@ declare module 'passport-jwt' {
 }
 
 declare module 'multer' {
+  export type FileCallback = (error: Error | null, filename: string) => void;
+  export type FileFilterCallback = (
+    error: Error | null,
+    acceptFile: boolean,
+  ) => void;
+
   export interface DiskStorageOptions {
     destination?:
       | string
-      | ((req: unknown, file: unknown, cb: Function) => void);
-    filename?: (req: unknown, file: unknown, cb: Function) => void;
+      | ((req: unknown, file: unknown, cb: FileCallback) => void);
+    filename?: (req: unknown, file: unknown, cb: FileCallback) => void;
   }
 
   export function diskStorage(options: DiskStorageOptions): unknown;

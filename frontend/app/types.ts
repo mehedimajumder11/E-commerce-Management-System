@@ -6,7 +6,11 @@ export interface User {
   email: string;
   phone: string;
   address: string;
+  profileImage?: string | null;
   role: UserRole;
+  isActive: boolean;
+  managerRating?: number | null;
+  managerRatingCount?: number;
 }
 
 export interface Product {
@@ -16,6 +20,9 @@ export interface Product {
   price: number;
   stock: number;
   image?: string | null;
+  averageRating?: number | null;
+  ratingCount?: number;
+  manager?: User | null;
 }
 
 export interface CartItem {
@@ -28,6 +35,7 @@ export interface OrderItem {
   id: number;
   quantity: number;
   price: number;
+  productRating?: number | null;
   product?: Product;
 }
 
@@ -36,7 +44,12 @@ export interface Order {
   totalPrice: number;
   status: string;
   shippingAddress: string;
+  paymentMethod: "cash_on_delivery" | "demo_card" | "demo_mobile";
+  paymentStatus: string;
+  paymentReference?: string | null;
+  riderRating?: number | null;
   customer?: User;
+  rider?: User | null;
   items?: OrderItem[];
 }
 

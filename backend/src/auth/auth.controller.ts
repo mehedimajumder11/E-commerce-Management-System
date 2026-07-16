@@ -1,18 +1,26 @@
 import {
   Controller,
+  Get,
   Post,
   Body,
   UsePipes,
   ValidationPipe,
   Res,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
 
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
 import { AuthService } from './auth.service';
 
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { JwtAuthGuard } from './guards/jwt_auth.guard';
+
+interface AuthenticatedRequest extends Request {
+  user: { userId: number };
+}
 
 @Controller('auth')
 export class AuthController {
@@ -62,16 +70,22 @@ export class AuthController {
 
     res.cookie('token', result.access_token, {
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
+      path: '/',
       maxAge: 24 * 60 * 60 * 1000,
     });
 
     return {
       message: 'Login successful',
-      access_token: result.access_token,
       user: result.user,
     };
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  me(@Req() req: AuthenticatedRequest) {
+    return this.authService.getCurrentUser(req.user.userId);
   }
 
   // LOGOUT
@@ -80,7 +94,12 @@ export class AuthController {
     @Res({ passthrough: true })
     res: Response,
   ) {
-    res.clearCookie('token');
+    res.clearCookie('token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
 
     return {
       message: 'Logout successful',

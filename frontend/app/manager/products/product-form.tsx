@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRef, useState } from "react";
 import { api, getApiMessage } from "../../lib/api";
 import type { Product } from "../../types";
@@ -78,16 +79,15 @@ export function ProductForm({
       setUploading(true);
       const response = await api.post<{
         filename: string;
-      }>("/manager/product/image", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      }>("/manager/product/image", formData);
 
       onChange({
         ...form,
         image: response.data.filename,
       });
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     } catch (error) {
       alert(getApiMessage(error, "Failed to upload image"));
     } finally {
@@ -182,9 +182,11 @@ export function ProductForm({
             <div className="flex flex-col md:flex-row gap-5 items-center">
               <div className="w-32 h-32 rounded-xl bg-white border border-gray-200 overflow-hidden flex items-center justify-center text-gray-400">
                 {imagePreview ? (
-                  <img
+                  <Image
                     src={imagePreview}
                     alt="Product preview"
+                    width={128}
+                    height={128}
                     className="w-full h-full object-cover"
                   />
                 ) : (
@@ -197,7 +199,7 @@ export function ProductForm({
                   {uploading ? "Uploading..." : "Drop image here or choose file"}
                 </p>
                 <p className="text-gray-500 mt-2">
-                  JPG, PNG, WebP, or any image file up to 2MB.
+                  JPG, PNG, WebP, or any image file up to 10MB.
                 </p>
                 {form.image && (
                   <p className="text-sm text-teal-700 font-semibold mt-3">

@@ -23,8 +23,23 @@ export class Order {
   @Column()
   shippingAddress!: string;
 
+  @Column({ default: 'cash_on_delivery' })
+  paymentMethod!: string;
+
+  @Column({ default: 'Pending' })
+  paymentStatus!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  paymentReference!: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  riderRating!: number | null;
+
   @ManyToOne(() => User, (user) => user.orders)
   customer!: User;
+
+  @ManyToOne(() => User, (user) => user.deliveries, { nullable: true })
+  rider!: User | null;
 
   @OneToMany(() => OrderItem, (item) => item.order, {
     cascade: true,

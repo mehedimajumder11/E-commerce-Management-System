@@ -9,6 +9,7 @@ import { DataSource, Repository } from 'typeorm';
 
 import { AddCartDto } from './dto/add_cart.dto';
 import { CreateOrderDto } from './dto/create_order.dto';
+import { RateOrderDto } from './dto/rate_order.dto';
 import { UpdateProfileDto } from './dto/update_profile.dto';
 import { Cart } from './entity/cart.entity';
 import { OrderItem } from './entity/order_item.entity';
@@ -23,7 +24,9 @@ export interface SafeUser {
   email: string;
   phone: string;
   address: string;
+  profileImage: string | null;
   role: UserRole;
+  isActive: boolean;
 }
 
 @Injectable()
@@ -41,6 +44,9 @@ export class CustomerService {
     @InjectRepository(Order)
     private orderRepo: Repository<Order>,
 
+    @InjectRepository(OrderItem)
+    private orderItemRepo: Repository<OrderItem>,
+
     private dataSource: DataSource,
   ) {}
 
@@ -51,7 +57,74 @@ export class CustomerService {
       email: user.email,
       phone: user.phone,
       address: user.address,
+      profileImage: user.profileImage,
       role: user.role,
+      isActive: user.isActive,
+    };
+  }
+
+  private processDemoPayment(data: CreateOrderDto) {
+    if (data.paymentMethod === 'cash_on_delivery') {
+      return {
+        paymentStatus: 'Pending',
+        paymentReference: null,
+      };
+    }
+
+    const details = data.paymentDetails;
+
+    if (data.paymentMethod === 'demo_card') {
+      const cardNumber = details?.cardNumber?.replace(/\s/g, '') ?? '';
+      const expiry = details?.expiry ?? '';
+      const cvc = details?.cvc ?? '';
+
+      if (!/^\d{16}$/.test(cardNumber)) {
+        throw new HttpException(
+          'Enter a valid 16-digit demo card number',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      if (!/^\d{2}\/\d{2}$/.test(expiry)) {
+        throw new HttpException(
+          'Enter demo card expiry as MM/YY',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      if (!/^\d{3}$/.test(cvc)) {
+        throw new HttpException(
+          'Enter a valid 3-digit demo CVC',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      return {
+        paymentStatus: 'Paid',
+        paymentReference: `DEMO-CARD-${cardNumber.slice(-4)}-${Date.now()}`,
+      };
+    }
+
+    const mobileNumber = details?.mobileNumber ?? '';
+    const pin = details?.pin ?? '';
+
+    if (!/^01\d{9}$/.test(mobileNumber)) {
+      throw new HttpException(
+        'Enter a valid 11-digit demo mobile number',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    if (!/^\d{4}$/.test(pin)) {
+      throw new HttpException(
+        'Enter a valid 4-digit demo PIN',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    return {
+      paymentStatus: 'Paid',
+      paymentReference: `DEMO-MOBILE-${mobileNumber.slice(-4)}-${Date.now()}`,
     };
   }
 
@@ -78,7 +151,7 @@ export class CustomerService {
 
     if (data.email && data.email !== user.email) {
       const existingUser = await this.userRepo.findOne({
-        where: { email: data.email },
+        where: { email: data.email, role: user.role },
       });
 
       if (existingUser) {
@@ -96,20 +169,67 @@ export class CustomerService {
     };
   }
 
+  private async withProductRatings(products: Product[]) {
+    if (products.length === 0) {
+      return [];
+    }
+
+    const productIds = products.map((product) => product.id);
+    const ratingRows = await this.orderItemRepo
+      .createQueryBuilder('item')
+      .innerJoin('item.product', 'product')
+      .select('product.id', 'productId')
+      .addSelect('AVG(item.productRating)', 'averageRating')
+      .addSelect('COUNT(item.productRating)', 'ratingCount')
+      .where('product.id IN (:...productIds)', { productIds })
+      .andWhere('item.productRating IS NOT NULL')
+      .groupBy('product.id')
+      .getRawMany<{
+        productId: string;
+        averageRating: string | null;
+        ratingCount: string;
+      }>();
+
+    const ratings = new Map(
+      ratingRows.map((row) => [
+        Number(row.productId),
+        {
+          averageRating: row.averageRating
+            ? Number(Number(row.averageRating).toFixed(1))
+            : null,
+          ratingCount: Number(row.ratingCount),
+        },
+      ]),
+    );
+
+    return products.map((product) => ({
+      ...product,
+      averageRating: ratings.get(product.id)?.averageRating ?? null,
+      ratingCount: ratings.get(product.id)?.ratingCount ?? 0,
+    }));
+  }
+
   async getProducts() {
-    return this.productRepo.find();
+    const products = await this.productRepo.find({
+      relations: ['manager'],
+    });
+
+    return this.withProductRatings(products);
   }
 
   async getProduct(id: number) {
     const product = await this.productRepo.findOne({
       where: { id },
+      relations: ['manager'],
     });
 
     if (!product) {
       throw new HttpException('Product not found', HttpStatus.NOT_FOUND);
     }
 
-    return product;
+    const [ratedProduct] = await this.withProductRatings([product]);
+
+    return ratedProduct;
   }
 
   async getCart(userId: number) {
@@ -264,11 +384,16 @@ export class CustomerService {
         totalPrice += item.product.price * item.quantity;
       }
 
+      const payment = this.processDemoPayment(data);
+
       const savedOrder = await orderRepo.save(
         orderRepo.create({
           shippingAddress: data.shippingAddress,
           totalPrice,
           status: 'Pending',
+          paymentMethod: data.paymentMethod,
+          paymentStatus: payment.paymentStatus,
+          paymentReference: payment.paymentReference,
           customer: user,
         }),
       );
@@ -296,6 +421,8 @@ export class CustomerService {
       return {
         message: 'Order placed successfully',
         orderId: savedOrder.id,
+        paymentStatus: savedOrder.paymentStatus,
+        paymentReference: savedOrder.paymentReference,
       };
     });
   }
@@ -307,7 +434,7 @@ export class CustomerService {
           id: userId,
         },
       },
-      relations: ['items', 'items.product'],
+      relations: ['rider', 'items', 'items.product'],
     });
   }
 
@@ -319,7 +446,7 @@ export class CustomerService {
           id: userId,
         },
       },
-      relations: ['items', 'items.product'],
+      relations: ['rider', 'items', 'items.product'],
     });
 
     if (!order) {
@@ -327,5 +454,63 @@ export class CustomerService {
     }
 
     return order;
+  }
+
+  async rateOrder(id: number, userId: number, data: RateOrderDto) {
+    const order = await this.orderRepo.findOne({
+      where: {
+        id,
+        customer: {
+          id: userId,
+        },
+      },
+      relations: ['rider', 'items', 'items.product'],
+    });
+
+    if (!order) {
+      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+
+    if (order.status !== 'Delivered') {
+      throw new HttpException(
+        'Only delivered orders can be rated',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    if (data.riderRating !== undefined) {
+      if (!order.rider && data.riderRating !== null) {
+        throw new HttpException(
+          'This order has no assigned rider to rate',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      order.riderRating = data.riderRating;
+      await this.orderRepo.save(order);
+    }
+
+    if (data.productRatings?.length) {
+      const itemsById = new Map(order.items.map((item) => [item.id, item]));
+
+      for (const productRating of data.productRatings) {
+        const orderItem = itemsById.get(productRating.orderItemId);
+
+        if (!orderItem) {
+          throw new HttpException(
+            'Rated product does not belong to this order',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        orderItem.productRating = productRating.rating;
+        await this.orderItemRepo.save(orderItem);
+      }
+    }
+
+    return {
+      message: 'Ratings saved successfully',
+      order: await this.getSingleOrder(id, userId),
+    };
   }
 }

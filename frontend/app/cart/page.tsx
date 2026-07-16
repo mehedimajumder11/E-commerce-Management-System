@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { api, getApiMessage } from "../lib/api";
-import { getStoredUser } from "../lib/auth";
+import { getCurrentUser } from "../lib/auth";
 import type { CartItem } from "../types";
 
 export default function CartPage() {
@@ -13,7 +14,7 @@ export default function CartPage() {
   const [loading, setLoading] = useState(true);
 
   const fetchCart = useCallback(async () => {
-    const user = getStoredUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       router.push("/login");
@@ -104,9 +105,11 @@ export default function CartPage() {
                 key={item.id}
                 className="bg-white rounded-xl shadow-md p-6 flex gap-6 items-center"
               >
-                <img
+                <Image
                   src={imageUrl}
                   alt={item.product.name}
+                  width={144}
+                  height={144}
                   className="w-36 h-36 object-cover rounded-lg"
                 />
 

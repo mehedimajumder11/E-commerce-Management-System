@@ -1,4 +1,6 @@
-import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+
+import { User } from './user.entity';
 
 @Entity()
 export class Product {
@@ -19,4 +21,7 @@ export class Product {
 
   @Column({ nullable: true })
   image!: string;
+
+  @ManyToOne(() => User, (user) => user.products, { nullable: true })
+  manager!: User | null;
 }
